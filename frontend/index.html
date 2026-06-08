@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AppSec Metrics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.development.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.development.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prop-types/15.8.1/prop-types.min.js"></script>
+<script src="https://unpkg.com/react-resize-detector/uqmd/react-resize-detector.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/recharts/2.8.0/Recharts.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0a0c0f;
+    --bg2:       #111318;
+    --bg3:       #181c23;
+    --border:    #1e2330;
+    --text:      #e2e8f0;
+    --muted:     #64748b;
+    --accent:    #00d4aa;
+    --red:       #ff4560;
+    --orange:    #ff7b2e;
+    --yellow:    #f5c518;
+    --blue:      #3b82f6;
+    --green:     #00d4aa;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+  }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg2); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .shell {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    min-height: 100vh;
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    padding: 28px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
+
+  .logo {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+    padding: 0 20px 24px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
+    letter-spacing: 0.05em;
+  }
+
+  .logo span { color: var(--muted); font-weight: 400; }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 20px;
+    font-size: 13px;
+    color: var(--muted);
+    cursor: pointer;
+    border-left: 3px solid transparent;
+    transition: all 0.15s;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+  }
+
+  .nav-item:hover { color: var(--text); background: var(--bg3); }
+  .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg3); }
+
+  .nav-icon { font-size: 15px; }
+
+  .sidebar-footer {
+    margin-top: auto;
+    padding: 16px 20px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* MAIN */
+  .main {
+    padding: 32px;
+    overflow-y: auto;
+  }
+
+  .page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 28px;
+  }
+
+  .page-title {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .page-sub {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 4px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .export-btn {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    padding: 9px 18px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: 'Syne', sans-serif;
+    letter-spacing: 0.04em;
+    transition: opacity 0.15s;
+  }
+  .export-btn:hover { opacity: 0.85; }
+
+  /* STAT CARDS */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .stat-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .stat-card.red::before   { background: var(--red); }
+  .stat-card.orange::before { background: var(--orange); }
+  .stat-card.yellow::before { background: var(--yellow); }
+  .stat-card.blue::before  { background: var(--blue); }
+
+  .stat-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+
+  .stat-value {
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+
+  .stat-card.red .stat-value    { color: var(--red); }
+  .stat-card.orange .stat-value { color: var(--orange); }
+  .stat-card.yellow .stat-value { color: var(--yellow); }
+  .stat-card.blue .stat-value   { color: var(--blue); }
+
+  .stat-sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* GRID LAYOUT */
+  .chart-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+
+  .panel-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 18px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  /* STATUS BADGES */
+  .badge {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: 0.05em;
+  }
+
+  .badge-Critical { background: #ff456022; color: var(--red); border: 1px solid #ff456044; }
+  .badge-High     { background: #ff7b2e22; color: var(--orange); border: 1px solid #ff7b2e44; }
+  .badge-Medium   { background: #f5c51822; color: var(--yellow); border: 1px solid #f5c51844; }
+  .badge-Low      { background: #3b82f622; color: var(--blue); border: 1px solid #3b82f644; }
+
+  .badge-Open    { background: #ff456015; color: var(--red); border: 1px solid #ff456030; }
+  .badge-Fixed   { background: #00d4aa15; color: var(--accent); border: 1px solid #00d4aa30; }
+  .badge-Triaged { background: #f5c51815; color: var(--yellow); border: 1px solid #f5c51830; }
+
+  /* TABLE */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead tr { border-bottom: 1px solid var(--border); }
+  th { text-align: left; padding: 8px 12px; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+  td { padding: 10px 12px; border-bottom: 1px solid #1a1f2a; color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+  tr:hover td { background: var(--bg3); }
+  .td-title { font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 600; max-width: 260px; }
+
+  /* FILTERS */
+  .filters { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  select { background: var(--bg3); border: 1px solid var(--border); color: var(--text); padding: 7px 12px; border-radius: 6px; font-size: 12px; font-family: 'Syne', sans-serif; cursor: pointer; outline: none; }
+  select:focus { border-color: var(--accent); }
+
+  /* SOURCE PILLS */
+  .source-list { display: flex; flex-direction: column; gap: 10px; }
+  .source-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; }
+  .source-name { color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+  .source-bar-wrap { flex: 1; margin: 0 12px; height: 4px; background: var(--bg3); border-radius: 2px; overflow: hidden; }
+  .source-bar { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.6s ease; }
+  .source-count { color: var(--text); font-weight: 700; font-family: 'JetBrains Mono', monospace; font-size: 11px; min-width: 20px; text-align: right; }
+
+  .loading { display: flex; align-items: center; justify-content: center; height: 200px; color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 13px; }
+  .custom-tooltip { background: var(--bg2); border: 1px solid var(--border); padding: 10px 14px; border-radius: 6px; font-size: 11px; font-family: 'JetBrains Mono', monospace; }
+  .tooltip-label { color: var(--muted); margin-bottom: 4px; }
+  .tooltip-row { display: flex; gap: 8px; align-items: center; }
+  .tooltip-dot { width: 6px; height: 6px; border-radius: 50%; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect } = React;
+const {
+  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
+  ResponsiveContainer, PieChart, Pie, Cell, Legend
+} = Recharts;
+
+const API = "http://localhost:8000/api";
+
+// ── Mock Data Fallbacks if Backend is Unavailable ──────────────────────────────
+const fallbackSummary = {
+  by_severity: { Critical: 3, High: 5, Medium: 4, Low: 3 },
+  by_status: { Open: 8, Fixed: 5, Triaged: 2 },
+  by_source: { Semgrep: 7, Trivy: 5, Manual: 3 }
+};
+
+const fallbackTrend = [
+  { month: 'Jan', opened: 4, closed: 1, triaged: 1 },
+  { month: 'Feb', opened: 7, closed: 3, triaged: 2 },
+  { month: 'Mar', opened: 5, closed: 4, triaged: 1 },
+  { month: 'Apr', opened: 9, closed: 5, triaged: 2 }
+];
+
+const fallbackVulns = [
+  { id: "VULN-001", title: "SQL Injection in auth route", severity: "Critical", status: "Open", source: "Semgrep", cwe: "CWE-89", file: "auth.py", line: 42, date_found: "2024-11-25" },
+  { id: "VULN-002", title: "Hardcoded JWT Secret Key", severity: "Critical", status: "Open", source: "Manual", cwe: "CWE-798", file: "config.py", line: 12, date_found: "2024-11-26" },
+  { id: "VULN-003", title: "Outdated base OS image", severity: "High", status: "Fixed", source: "Trivy", cwe: "CWE-1104", file: "Dockerfile", line: 1, date_found: "2024-11-20" }
+];
+
+// ── Trend Chart ────────────────────────────────────────────────────────────────
+function TrendChart({ data }) {
+  const CustomTooltip = ({ active, payload, label }) => {
+    if (!active || !payload?.length) return null;
+    return (
+      <div className="custom-tooltip">
+        <div className="tooltip-label">{label}</div>
+        {payload.map(p => (
+          <div className="tooltip-row" key={p.name}>
+            <span className="tooltip-dot" style={{ background: p.color }} />
+            <span style={{ color: p.color }}>{p.name}: {p.value}</span>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  return (
+    <ResponsiveContainer width="100%" height={220}>
+      <LineChart data={data} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="#1e2330" />
+        <XAxis dataKey="month" tick={{ fill: '#64748b', fontSize: 11, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
+        <YAxis tick={{ fill: '#64748b', fontSize: 11, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
+        <Tooltip content={<CustomTooltip />} />
+        <Line type="monotone" dataKey="opened" stroke="#ff4560" strokeWidth={2} dot={{ r: 3, fill: '#ff4560' }} name="Opened" />
+        <Line type="monotone" dataKey="closed" stroke="#00d4aa" strokeWidth={2} dot={{ r: 3, fill: '#00d4aa' }} name="Closed" />
+        <Line type="monotone" dataKey="triaged" stroke="#f5c518" strokeWidth={2} dot={{ r: 3, fill: '#f5c518' }} name="Triaged" />
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}
+
+// ── Severity Donut ─────────────────────────────────────────────────────────────
+function SeverityDonut({ data }) {
+  const COLORS = { Critical: '#ff4560', High: '#ff7b2e', Medium: '#f5c518', Low: '#3b82f6' };
+  const entries = Object.entries(data || {}).map(([name, value]) => ({ name, value }));
+
+  if (!entries.length) return <div className="loading">No data</div>;
+
+  return (
+    <ResponsiveContainer width="100%" height={200}>
+      <PieChart>
+        <Pie data={entries} cx="50%" cy="50%" innerRadius={55} outerRadius={80} dataKey="value" paddingAngle={3}>
+          {entries.map(e => <Cell key={e.name} fill={COLORS[e.name] || '#64748b'} />)}
+        </Pie>
+        <Tooltip formatter={(v, n) => [v, n]} contentStyle={{ background: '#111318', border: '1px solid #1e2330', fontSize: 11, fontFamily: 'JetBrains Mono' }} itemStyle={{ color: '#e2e8f0' }} />
+        <Legend iconType="circle" iconSize={8} formatter={(v) => <span style={{ fontSize: 11, color: '#94a3b8', fontFamily: 'JetBrains Mono' }}>{v}</span>} />
+      </PieChart>
+    </ResponsiveContainer>
+  );
+}
+
+// ── Vuln Table ─────────────────────────────────────────────────────────────────
+function VulnTable({ vulns, onFilter }) {
+  const [sev, setSev] = useState('');
+  const [status, setStatus] = useState('');
+
+  function apply(s, st) {
+    setSev(s); setStatus(st);
+    onFilter(s, st);
+  }
+
+  return (
+    <div className="panel">
+      <div className="panel-title">All Vulnerabilities</div>
+      <div className="filters">
+        <select value={sev} onChange={e => apply(e.target.value, status)}>
+          <option value="">All Severities</option>
+          {['Critical','High','Medium','Low'].map(s => <option key={s}>{s}</option>)}
+        </select>
+        <select value={status} onChange={e => apply(sev, e.target.value)}>
+          <option value="">All Statuses</option>
+          {['Open','Fixed','Triaged'].map(s => <option key={s}>{s}</option>)}
+        </select>
+      </div>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Title</th>
+              <th>Severity</th>
+              <th>Status</th>
+              <th>Source</th>
+              <th>CWE</th>
+              <th>File</th>
+              <th>Date Found</th>
+            </tr>
+          </thead>
+          <tbody>
+            {vulns.map(v => (
+              <tr key={v.id}>
+                <td style={{ color: '#64748b' }}>{v.id}</td>
+                <td className="td-title">{v.title}</td>
+                <td><span className={`badge badge-${v.severity}`}>{v.severity}</span></td>
+                <td><span className={`badge badge-${v.status}`}>{v.status}</span></td>
+                <td style={{ color: '#94a3b8' }}>{v.source}</td>
+                <td style={{ color: '#64748b' }}>{v.cwe}</td>
+                <td style={{ color: '#64748b', fontSize: 10 }}>{v.file}:{v.line}</td>
+                <td style={{ color: '#64748b' }}>{v.date_found}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {vulns.length === 0 && <div className="loading">no results</div>}
+      </div>
+    </div>
+  );
+}
+
+// ── Source Breakdown ───────────────────────────────────────────────────────────
+function SourceBreakdown({ data }) {
+  const total = Object.values(data || {}).reduce((a, b) => a + b, 0) || 1;
+  return (
+    <div className="source-list">
+      {Object.entries(data || {}).map(([name, count]) => (
+        <div className="source-row" key={name}>
+          <span className="source-name">{name}</span>
+          <div className="source-bar-wrap">
+            <div className="source-bar" style={{ width: `${(count / total) * 100}%` }} />
+          </div>
+          <span className="source-count">{count}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── App ────────────────────────────────────────────────────────────────────────
+function App() {
+  const [summary, setSummary] = useState(fallbackSummary);
+  const [trend, setTrend]     = useState(fallbackTrend);
+  const [vulns, setVulns]     = useState(fallbackVulns);
+  const [page, setPage]       = useState('dashboard');
+
+  useEffect(() => {
+    fetch(`${API}/summary`).then(res => res.json()).then(setSummary).catch(e => console.log("Using mock summary fallback"));
+    fetch(`${API}/trend`).then(res => res.json()).then(setTrend).catch(e => console.log("Using mock trend fallback"));
+    fetch(`${API}/vulns`).then(res => res.json()).then(setVulns).catch(e => console.log("Using mock vulns fallback"));
+  }, []);
+
+  function applyFilter(sev, status) {
+    let url = `${API}/vulns?`;
+    if (sev)    url += `severity=${sev}&`;
+    if (status) url += `status=${status}`;
+    
+    fetch(url)
+      .then(res => res.json())
+      .then(setVulns)
+      .catch(() => {
+        // Fallback filter processing locally if backend is down
+        let filtered = fallbackVulns;
+        if (sev) filtered = filtered.filter(v => v.severity === sev);
+        if (status) filtered = filtered.filter(v => v.status === status);
+        setVulns(filtered);
+      });
+  }
+
+  function exportCSV() {
+    window.open(`${API}/export/csv`);
+  }
+
+  const navItems = [
+    { id: 'dashboard', icon: '▦', label: 'Dashboard' },
+    { id: 'vulns',     icon: '⚡', label: 'Vulnerabilities' },
+  ];
+
+  return (
+    <div className="shell">
+      {/* SIDEBAR */}
+      <aside className="sidebar">
+        <div className="logo">appsec<span>/metrics</span></div>
+        {navItems.map(n => (
+          <div key={n.id} className={`nav-item ${page === n.id ? 'active' : ''}`} onClick={() => setPage(n.id)}>
+            <span className="nav-icon">{n.icon}</span>
+            {n.label}
+          </div>
+        ))}
+        <div className="sidebar-footer">v1.0.0 · local</div>
+      </aside>
+
+      {/* MAIN */}
+      <main className="main">
+        {page === 'dashboard' && (
+          <>
+            <div className="page-header">
+              <div>
+                <div className="page-title">Security Overview</div>
+                <div className="page-sub">$ state: online · local UI</div>
+              </div>
+              <button className="export-btn" onClick={exportCSV}>↓ Export CSV</button>
+            </div>
+
+            <div className="stat-grid">
+              <div className="stat-card red">
+                <div className="stat-label">Critical</div>
+                <div className="stat-value">{summary.by_severity.Critical || 0}</div>
+                <div className="stat-sub">immediate action needed</div>
+              </div>
+              <div className="stat-card orange">
+                <div className="stat-label">High</div>
+                <div className="stat-value">{summary.by_severity.High || 0}</div>
+                <div className="stat-sub">fix within sprint</div>
+              </div>
+              <div className="stat-card yellow">
+                <div className="stat-label">Open</div>
+                <div className="stat-value">{summary.by_status.Open || 0}</div>
+                <div className="stat-sub">unresolved findings</div>
+              </div>
+              <div className="stat-card blue">
+                <div className="stat-label">Fixed</div>
+                <div className="stat-value">{summary.by_status.Fixed || 0}</div>
+                <div className="stat-sub">remediated total</div>
+              </div>
+            </div>
+
+            <div className="chart-row">
+              <div className="panel">
+                <div className="panel-title">Vulnerability Trend</div>
+                <TrendChart data={trend} />
+              </div>
+              <div className="panel">
+                <div className="panel-title">By Severity</div>
+                <SeverityDonut data={summary.by_severity} />
+              </div>
+            </div>
+
+            <div className="panel">
+              <div className="panel-title">Source Breakdown</div>
+              <SourceBreakdown data={summary.by_source} />
+            </div>
+          </>
+        )}
+
+        {page === 'vulns' && (
+          <>
+            <div className="page-header">
+              <div>
+                <div className="page-title">All Vulnerabilities</div>
+                <div className="page-sub">$ filter · sort · export</div>
+              </div>
+              <button className="export-btn" onClick={exportCSV}>↓ Export CSV</button>
+            </div>
+            <VulnTable vulns={vulns} onFilter={applyFilter} />
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+</script>
+</body>
+</html>
