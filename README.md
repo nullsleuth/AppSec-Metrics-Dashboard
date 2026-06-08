@@ -108,7 +108,3 @@ Parse `Results[].Vulnerabilities[]` and map to the same schema.
 ```
 
 ---
-
-## Resume Description
-
-> Built a full-stack Application Security Metrics Dashboard using FastAPI and React. The tool ingests vulnerability findings from Semgrep and Trivy, aggregates them by severity and status, and visualizes trends over time. Includes a filterable vulnerability table, source breakdown, and one-click CSV export — designed to support AppSec teams in tracking SSDLC metrics.
